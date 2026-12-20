@@ -1,0 +1,130 @@
+<!DOCTYPE html><html lang="en"><head><meta name="robots" content="noindex, nofollow"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><!--
+      The dissolve between pages (tokens.css) is opted into here, inline and first:
+      in a stylesheet file, Chrome may look for it before the file is applied and
+      then abort the transition with an uncaught "opt-in disabled" error.
+    --><style>@view-transition{navigation:auto}</style><title>Personal | SOD, Structures of Design</title><meta name="description" content="SOD takes private commissions: interiors shaped around the way you live."><meta name="theme-color" content="#100f0d"><!-- No approved favicon yet: an empty icon avoids a failed request. --><link rel="icon" href="data:,"><link rel="preload" href="/_astro/cormorant-garamond-latin-600-normal.Co1r35X9.woff2" as="font" type="font/woff2" crossorigin><style>@font-face{font-family:'Cormorant Garamond';font-style:normal;font-weight:600;font-display:block;src:url('/_astro/cormorant-garamond-latin-600-normal.Co1r35X9.woff2') format('woff2')}</style><!-- Lets the CSS know scripts run: the fixed header and the Menu button depend on it. --><script>
+      document.documentElement.classList.add('js');
+      // The dissolve between pages may be cancelled by the browser (a hidden
+      // tab, a slow load). That is fine: keep it out of the console.
+      for (const type of ['pagereveal', 'pageswap']) {
+        addEventListener(type, (event) => {
+          for (const outcome of ['ready', 'finished', 'updateCallbackDone']) {
+            event.viewTransition?.[outcome]?.catch(() => {});
+          }
+        });
+      }
+    </script><meta name="robots" content="noindex"><link rel="preload" href="/_astro/jost-latin-wght-normal.ObQm3Zd1.woff2" as="font" type="font/woff2" crossorigin><script>
+      (() => {
+        const root = document.documentElement;
+        const parts = (path) => path.replace(/\/$/, '').split('/');
+        const here = parts(location.pathname);
+        let from = null;
+        try {
+          const before = window.navigation?.activation?.from?.url ?? document.referrer;
+          const url = new URL(before);
+          if (url.origin === location.origin) from = parts(url.pathname);
+        } catch {
+          // No page before this one, or one the browser will not name.
+        }
+        const reloaded = performance.getEntriesByType('navigation')[0]?.type === 'reload';
+
+        // The logo study the reviewer picked on /next (scripts/next/marks.ts), or one named in the
+        // address (?mark=a, b, c or d; ?mark=o resets to A), for every wordmark on the page.
+        let mark = new URLSearchParams(location.search).get('mark');
+        try {
+          if (mark === 'o') localStorage.removeItem('sod:mark');
+          else if (/^[a-d]$/.test(mark ?? '')) localStorage.setItem('sod:mark', mark);
+          else mark = localStorage.getItem('sod:mark');
+        } catch {
+          // Storage refused: a study named in the address still shows on this page.
+        }
+        root.dataset.mark = /^[a-d]$/.test(mark ?? '') ? mark : 'a';
+        const syncMark = () => {
+          try {
+            const stored = localStorage.getItem('sod:mark');
+            root.dataset.mark = /^[a-d]$/.test(stored ?? '') ? stored : 'a';
+          } catch {
+            // Keep the in-memory selection when storage is unavailable.
+          }
+        };
+        addEventListener('storage', (event) => { if (event.key === 'sod:mark' || !event.key) syncMark(); });
+        addEventListener('pageshow', (event) => { if (event.persisted) syncMark(); });
+        if (!here[3]) {
+          try {
+            const last = localStorage.getItem('sod:practice');
+            if (last) root.dataset.last = last;
+          } catch {
+            // Storage refused: no practice is marked.
+          }
+        }
+
+        // Where a practice's room stands on the entrance: its middle as shares of the screen, and
+        // how many screen heights its top is from the screen's.
+        const place = (practice) => {
+          const room = document.querySelector(`[data-way-room="${practice}"]`)?.getBoundingClientRect();
+          if (!room) return null;
+          const share = (value, whole) => `${((value / whole) * 100).toFixed(2)}%`;
+          return [share(room.left + room.width / 2, innerWidth), share(room.top + room.height / 2, innerHeight), (room.top / innerHeight).toFixed(4)];
+        };
+        const stand = ([x, y, top]) => {
+          root.style.setProperty('--way-x', x);
+          root.style.setProperty('--way-y', y);
+          if (top) root.style.setProperty('--way-top', top);
+        };
+        if (from && !reloaded && from[1] === 'next' && from[2] === here[2] && here[2]) {
+          if (here[3]) root.dataset.arrive = from[3] ? 'practice' : 'entrance';
+          else if (from[3]) {
+            root.dataset.from = from[3];
+            root.dataset.calm = from[3];
+          }
+        }
+        try {
+          const stood = sessionStorage.getItem('sod:way');
+          sessionStorage.removeItem('sod:way');
+          if (stood && root.dataset.arrive === 'entrance') stand(stood.split(' '));
+        } catch {
+          // Storage refused: the way through centres itself.
+        }
+
+        if (!here[3]) {
+          addEventListener(
+            'click',
+            (event) => {
+              const link = event.target instanceof Element && event.target.closest('main a[data-practice]');
+              const plain = event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
+              if (!link || !plain) return;
+              root.dataset.way = link.dataset.practice;
+              const stood = place(link.dataset.practice);
+              if (!stood) return;
+              try {
+                sessionStorage.setItem('sod:way', stood.join(' '));
+              } catch {
+                // See above.
+              }
+            },
+            true,
+          );
+        }
+
+        const settle = () => {
+          delete root.dataset.vt;
+          delete root.dataset.way;
+          delete root.dataset.from;
+        };
+        addEventListener('pagereveal', (event) => {
+          if (!event.viewTransition) return settle();
+          // Back on the entrance: where that practice's room stands now, for the transition back.
+          const back = !here[3] && (root.dataset.from ?? root.dataset.way);
+          const stood = back && place(back);
+          if (stood) stand(stood);
+          root.dataset.vt = '';
+          event.viewTransition.finished.then(settle, settle);
+        });
+        // Shown (first, or restored as it was left) without a transition, also where the browser
+        // has no "pagereveal": once nothing is running, the page is simply itself again.
+        addEventListener('pageshow', () => {
+          requestAnimationFrame(() => requestAnimationFrame(() => 'vt' in root.dataset || settle()));
+        });
+      })();
+    </script><link rel="stylesheet" href="/_astro/Wordmark.Cg9bhxfV.css"><style>:root{--limestone:#f4eee4;--ink:#201c19;--bronze:#72513b;--oxblood:#421018;--font-wordmark:"Cormorant Garamond", "Iowan Old Style", "Palatino Linotype", Georgia, serif;--font-serif:"Instrument Serif", "Iowan Old Style", "Palatino Linotype", Georgia, serif;--font-cover:"Cormorant Garamond", "Iowan Old Style", "Palatino Linotype", Georgia, serif;--font-sans:"Instrument Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;color-scheme:light}*,:before,:after{box-sizing:border-box}html,body{height:100%;margin:0}body{background:var(--ink);color:var(--ink);-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}.visually-hidden{clip-path:inset(50%);white-space:nowrap;border:0;width:1px;height:1px;margin:-1px;padding:0;position:absolute;overflow:hidden}::view-transition-old(root),::view-transition-new(root){animation-duration:.3s}@media (prefers-reduced-motion:reduce){::view-transition-group(*),::view-transition-image-pair(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}}
+</style><link rel="stylesheet" href="/_astro/NextPractice.B5I6LysZ.css"></head><body class="next next--paths next--practice next--personal"><header class="phead" data-phead data-over><a class="phead__home" href="/next/paths" aria-label="SOD, Structures of Design: back to the entrance"><span class="wordmark"><span class="wordmark__word">SOD</span><svg class="wordmark__art" viewBox="-3 -3 253 106" aria-hidden="true" focusable="false" fill-rule="evenodd"><g data-mark="a" transform="translate(6)"><path d="M2 78C10 90 21 96 37 96C52 96 63 88 63 77C63 66 52 61 37 55L24 50C10 44 3 36 3 25C3 9 18 -2 38 -2C52 -2 65 5 83 5L83 13C61 13 57 4 37 4C24 4 15 11 15 21C15 30 21 34 34 39L52 46C68 52 76 61 76 73C76 91 60 102 37 102C23 102 11 99 0 93Z"></path><path d="M154 1H181C218 1 235 21 235 50C235 81 213 100 180 100H120V93H154C163 93 166 90 166 80V19C166 9 164 7 154 6ZM179 7V94H181C206 94 221 78 221 50C221 24 206 7 181 7Z"></path><path d="M82 -3C84 0 87 1 94 1H125C149 1 159 16 159 47C159 83 146 102 120 102C94 102 80 86 80 57C80 41 84 28 91 16C81 16 76 13 76 8C76 4 78 0 80 -3ZM99 16C93 27 90 37 90 51C90 76 101 88 121 88C141 88 151 77 151 51C151 26 142 16 124 16Z" data-samekh="a"></path></g><g data-mark="b" transform="translate(0)"><path d="M0 91H47C77 91 77 55 48 55H30C-10 55 -10 0 30 0H61L57 9H30C3 9 3 46 30 46H48C90 46 90 100 47 100H0Z"></path><path d="M116 0H192C265 0 265 100 192 100H165V9H116ZM174 9V91H192C252 91 252 9 192 9Z"></path><path d="M76 -3H79Q80 0 87 0H116C141 0 156 13 156 47C156 80 140 101 113 101C85 101 70 84 70 57C70 41 74 27 81 13H69ZM92 13C84 26 79 42 79 56C79 77 91 90 113 90C135 90 147 75 147 48C147 21 136 13 116 13Z" data-samekh="b"></path></g><g data-mark="c" transform="translate(13.5)"><path d="M2 74C11 89 21 97 38 97C54 97 66 89 66 77C66 67 50 62 33 56C13 49 1 42 1 27C1 9 16 -2 39 -2C47 -2 56 0 63 3L58 20C54 8 47 3 38 3C24 3 15 11 15 20C15 31 27 35 46 42L58 47Q57 53 58 58L73 65L78 79C73 95 56 102 38 102C24 102 10 99 0 94Z"></path><path d="M110 2H161C197 2 220 21 220 50C220 82 197 100 157 100H137V96C146 95 152 90 152 79V22C152 9 147 6 110 6ZM166 7V95C188 95 205 77 205 50C205 24 188 7 166 7Z"></path><path d="M82 -3C82 1 86 2 91 2H110C133 2 145 16 145 48C145 84 131 102 104 102C79 102 64 85 64 55C64 39 70 27 79 16C71 16 66 13 66 9C66 4 74 0 79 -3ZM87 16C79 26 75 39 75 51C75 74 85 88 105 88C125 88 138 75 138 49C138 26 129 16 109 16Z" data-samekh="c"></path></g><g data-mark="d" transform="translate(0.5)"><path d="M0 83L10 73C17 83 27 89 40 89C54 89 63 83 63 74C63 54 2 67 2 29C2 12 17 0 38 0C58 0 70 6 89 6L89 17C65 17 58 12 38 12C25 12 16 18 16 27C16 48 77 34 77 73C77 91 62 102 40 102C23 102 10 96 0 83Z"></path><path d="M160 0H192C264 0 264 100 192 100H160ZM174 13V87H191C245 87 245 13 191 13Z"></path><path d="M89 -3H92C93 1 97 1 104 1H127C151 1 164 17 164 47C164 79 150 102 122 102C96 102 81 86 81 60C81 44 86 31 93 18C83 18 80 15 80 10C80 6 83 1 89 -3ZM108 18C100 30 95 46 95 57C95 75 104 86 122 86C142 86 150 72 150 48C150 28 142 18 126 18Z" data-samekh="d"></path></g></svg></span></a><nav class="phead__nav" aria-label="Practices and contact"><a href="/next/paths/developer" data-practice="developer">Developer</a><a href="/next/paths/personal" data-practice="personal" aria-current="page">Personal</a><a class="phead__contact" href="#contact">Contact</a></nav></header><main class="practice"><section class="open" data-open aria-labelledby="open-title"><picture class="open__room"><source media="(max-aspect-ratio: 1/1)" srcset="/_astro/apartment-living-640.ClDvk2OM.webp 640w, /_astro/apartment-living-1280.B1-GSFNV.webp 1280w, /_astro/apartment-living-2083.1xISbxeh.webp 2083w" sizes="100vw" width="2083" height="2500"><img src="/_astro/townhouse-living-2880.C8TOOyiF.webp" srcset="/_astro/townhouse-living-640.C1uqjzXG.webp 640w, /_astro/townhouse-living-1280.DvagJgHK.webp 1280w, /_astro/townhouse-living-1920.Cie_7Wk5.webp 1920w, /_astro/townhouse-living-2880.C8TOOyiF.webp 2880w" sizes="100vw" width="2880" height="1440" alt="A living room seen from above: a grey sofa, a long dark dining table, a wall of glass. On an upright screen: A living room in warm light: a crystal chandelier, tall glazed doors, a sofa on a herringbone floor." fetchpriority="high" decoding="async"></picture><div class="open__words"><h1 class="open__title p-display" id="open-title">Private commissions</h1><p class="open__lead p-lead">Interiors shaped around the way you live.</p><a class="open__action p-action" href="#contact">Tell us about the space.<svg class="p-action__arrow" viewBox="0 0 28 12" width="28" height="12" aria-hidden="true"><path d="M0 6h26M21 1l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.25"></path></svg></a></div><p class="open__caption p-label"><span class="open__caption-wide">Townhouse. Rendered.</span><span class="open__caption-upright">Apartment, Moscow. Rendered.</span></p></section><section class="sheet band statement" aria-label="Private commissions"><div class="p-wrap"><p class="statement__title p-head">Private commissions are taken rarely, and only the ones we want to see through.</p></div></section><section class="sheet band idea" aria-labelledby="idea-title"><div class="p-wrap"><h2 class="idea__title p-head" id="idea-title">Each private project starts from an idea of its own.</h2><ol class="rows idea__lines"><li class="p-lead" data-rise>It comes from the client,</li><li class="p-lead" data-rise>from the history of the building</li><li class="p-lead" data-rise>or from the rooms themselves.</li></ol></div></section><section class="lift" aria-labelledby="system-title"><div class="lift__slab slab"><div class="lift__frame"><img src="/_astro/personal-render.C73abG3g_Z2i1X25.webp" srcset="/_astro/personal-render.C73abG3g_Z1NM0OC.webp 640w, /_astro/personal-render.C73abG3g_Z1iEWMC.webp 1280w, /_astro/personal-render.C73abG3g_Z2i1X25.webp 2083w" alt="A living and dining room: a round white table with mismatched wooden chairs and a vase of hydrangeas, a green velvet sofa against a charcoal wall, a spotted rug on a herringbone floor, and open double doors to a room with a window." sizes="(min-width: 60rem) 58vw, 100vw" loading="lazy" decoding="async" width="2083" height="2500"></div><div class="lift__words"><h2 class="p-display" id="system-title">A connected system</h2><p class="lift__said p-lead">Design as a connected system, where every element, down to the smallest detail, was developed in relation to the whole — structurally, technically, and visually.</p><p class="lift__caption p-label">Two-bedroom apartment, Moscow, 645 sq ft. Rendered.</p></div></div><div class="lift__sheet sheet"><figure class="lift__drawing"><img src="/_astro/personal-plan.BrWcJ1i8_Z1KhPXi.webp" srcset="/_astro/personal-plan.BrWcJ1i8_NYnoW.webp 720w, /_astro/personal-plan.BrWcJ1i8_5pKPJ.webp 1280w, /_astro/personal-plan.BrWcJ1i8_Z1FjI20.webp 1920w, /_astro/personal-plan.BrWcJ1i8_Z1KhPXi.webp 3159w" alt="The apartment’s furniture plan on a sheet with a dashed border, drawn in axonometric: sofas and armchairs, a round dining table, beds, a bath and a kitchen." sizes="(min-width: 60rem) 56vw, 100vw" loading="lazy" decoding="async" width="3159" height="1827"><figcaption class="p-lead">The bath stands free in the middle; the rooms run all the way round it.</figcaption></figure><p class="lift__under lift__under--quiet p-body">The project contains multiple hidden conceptual elements embedded in the design, intended to be discovered.</p></div></section><section class="slab band proof" aria-labelledby="projects-title"><div class="p-wrap"><h2 class="proof__title p-head" id="projects-title">Projects</h2><p class="proof__body p-lead">Private projects are shown without names or addresses.</p><ul class="projects" style="--count: 2; --sum: 2.1333"><li class="project" style="--ratio: 1.3333"><div class="project__frames"><div class="project__frame" style="--frame: 1.3333"><img src="/_astro/townhouse-bedroom-2880.C1GEyZVm.webp" srcset="/_astro/townhouse-bedroom-640.DT5Sd4KA.webp 640w, /_astro/townhouse-bedroom-1280.B4lgwOsc.webp 1280w, /_astro/townhouse-bedroom-1920.DMt53wsc.webp 1920w, /_astro/townhouse-bedroom-2880.C1GEyZVm.webp 2880w" sizes="(min-width: 60rem) 45vw, 92vw" width="2880" height="2160" alt="A bedroom of white walls and dark blinds." loading="lazy" decoding="async"></div></div><p class="project__type p-lead">Townhouse</p><p class="project__facts p-label">Three floors. Rendered.</p></li><li class="project" style="--ratio: 0.8000"><div class="project__frames"><div class="project__frame" style="--frame: 0.8000"><img src="/_astro/studio-dining-1280.Cvxkl43-.webp" srcset="/_astro/studio-dining-640.CQh_oXr6.webp 640w, /_astro/studio-dining-1280.Cvxkl43-.webp 1280w" sizes="(min-width: 60rem) 45vw, 92vw" width="1280" height="1600" alt="A round oak dining table with flowers; behind it a wall of wine bottles and a glass pendant lamp." loading="lazy" decoding="async"></div></div><p class="project__type p-lead">Studio apartment</p><p class="project__facts p-label">Rendered.</p></li></ul></div></section><section class="sheet band work" aria-labelledby="commissions-title"><div class="p-wrap"><div class="ladder"><h2 class="ladder__title p-head" id="commissions-title">Commissions</h2><ul class="rows"><li class="p-lead" data-rise>Decoration</li><li class="p-lead" data-rise>Design</li><li class="p-lead" data-rise>Full service</li></ul></div><div class="ladder"><ol class="rows rows--steps" aria-label="The steps of a commission"><li class="p-lead" data-rise>Consultation</li><li class="p-lead" data-rise>Concept</li><li class="p-lead" data-rise>Design</li><li class="p-lead" data-rise>Procurement</li><li class="p-lead" data-rise>Supervision</li></ol></div></div></section><section class="slab band enquiry" id="contact" aria-labelledby="contact-title"><div class="p-wrap"><h2 class="enquiry__title p-display" id="contact-title">Tell us about the space.</h2><p class="enquiry__body p-lead">It helps to know what kind of space it is, the neighbourhood, its approximate size and your timing.</p><div class="enquiry__reach"><p class="p-body" data-contact-pending>The studio's address will appear here before launch.</p><p class="p-label">New York</p></div></div></section></main><footer class="pfoot sheet"><div class="pfoot__block"><p class="pfoot__cell pfoot__name"><span class="wordmark"><span class="wordmark__word">SOD</span><svg class="wordmark__art" viewBox="-3 -3 253 106" aria-hidden="true" focusable="false" fill-rule="evenodd"><g data-mark="a" transform="translate(6)"><path d="M2 78C10 90 21 96 37 96C52 96 63 88 63 77C63 66 52 61 37 55L24 50C10 44 3 36 3 25C3 9 18 -2 38 -2C52 -2 65 5 83 5L83 13C61 13 57 4 37 4C24 4 15 11 15 21C15 30 21 34 34 39L52 46C68 52 76 61 76 73C76 91 60 102 37 102C23 102 11 99 0 93Z"></path><path d="M154 1H181C218 1 235 21 235 50C235 81 213 100 180 100H120V93H154C163 93 166 90 166 80V19C166 9 164 7 154 6ZM179 7V94H181C206 94 221 78 221 50C221 24 206 7 181 7Z"></path><path d="M82 -3C84 0 87 1 94 1H125C149 1 159 16 159 47C159 83 146 102 120 102C94 102 80 86 80 57C80 41 84 28 91 16C81 16 76 13 76 8C76 4 78 0 80 -3ZM99 16C93 27 90 37 90 51C90 76 101 88 121 88C141 88 151 77 151 51C151 26 142 16 124 16Z" data-samekh="a"></path></g><g data-mark="b" transform="translate(0)"><path d="M0 91H47C77 91 77 55 48 55H30C-10 55 -10 0 30 0H61L57 9H30C3 9 3 46 30 46H48C90 46 90 100 47 100H0Z"></path><path d="M116 0H192C265 0 265 100 192 100H165V9H116ZM174 9V91H192C252 91 252 9 192 9Z"></path><path d="M76 -3H79Q80 0 87 0H116C141 0 156 13 156 47C156 80 140 101 113 101C85 101 70 84 70 57C70 41 74 27 81 13H69ZM92 13C84 26 79 42 79 56C79 77 91 90 113 90C135 90 147 75 147 48C147 21 136 13 116 13Z" data-samekh="b"></path></g><g data-mark="c" transform="translate(13.5)"><path d="M2 74C11 89 21 97 38 97C54 97 66 89 66 77C66 67 50 62 33 56C13 49 1 42 1 27C1 9 16 -2 39 -2C47 -2 56 0 63 3L58 20C54 8 47 3 38 3C24 3 15 11 15 20C15 31 27 35 46 42L58 47Q57 53 58 58L73 65L78 79C73 95 56 102 38 102C24 102 10 99 0 94Z"></path><path d="M110 2H161C197 2 220 21 220 50C220 82 197 100 157 100H137V96C146 95 152 90 152 79V22C152 9 147 6 110 6ZM166 7V95C188 95 205 77 205 50C205 24 188 7 166 7Z"></path><path d="M82 -3C82 1 86 2 91 2H110C133 2 145 16 145 48C145 84 131 102 104 102C79 102 64 85 64 55C64 39 70 27 79 16C71 16 66 13 66 9C66 4 74 0 79 -3ZM87 16C79 26 75 39 75 51C75 74 85 88 105 88C125 88 138 75 138 49C138 26 129 16 109 16Z" data-samekh="c"></path></g><g data-mark="d" transform="translate(0.5)"><path d="M0 83L10 73C17 83 27 89 40 89C54 89 63 83 63 74C63 54 2 67 2 29C2 12 17 0 38 0C58 0 70 6 89 6L89 17C65 17 58 12 38 12C25 12 16 18 16 27C16 48 77 34 77 73C77 91 62 102 40 102C23 102 10 96 0 83Z"></path><path d="M160 0H192C264 0 264 100 192 100H160ZM174 13V87H191C245 87 245 13 191 13Z"></path><path d="M89 -3H92C93 1 97 1 104 1H127C151 1 164 17 164 47C164 79 150 102 122 102C96 102 81 86 81 60C81 44 86 31 93 18C83 18 80 15 80 10C80 6 83 1 89 -3ZM108 18C100 30 95 46 95 57C95 75 104 86 122 86C142 86 150 72 150 48C150 28 142 18 126 18Z" data-samekh="d"></path></g></svg></span><span class="p-label">Structures of Design</span></p><p class="pfoot__cell pfoot__line p-body">SOD, Structures of Design, is a New York studio that designs from the plan up.</p><nav class="pfoot__cell pfoot__nav" aria-label="Site"><a href="/next/paths">Entrance</a><a href="/next/paths/developer" data-practice="developer">Developer</a><a href="/next/paths/personal" data-practice="personal" aria-current="page">Personal</a></nav></div></footer><nav class="review" aria-label="Entrance variants, for review"><span class="review__label">Variant</span><a href="/next/two/personal"><span class="review__number">2</span><span class="review__name">Two rooms</span></a><a href="/next/many/personal"><span class="review__number">3</span><span class="review__name">Many rooms</span></a><a href="/next/name/personal"><span class="review__number">4</span><span class="review__name">The name</span></a><a href="/next/through/personal"><span class="review__number">5</span><span class="review__name">Through the rooms</span></a><a href="/next/storeys/personal"><span class="review__number">6</span><span class="review__name">Storeys</span></a><a href="/next/story/personal"><span class="review__number">8</span><span class="review__name">One studio</span></a><a href="/next/paths/personal" aria-current="page"><span class="review__number">9</span><span class="review__name">Two paths</span></a></nav></body></html><script type="module" src="/_astro/Next.astro_astro_type_script_index_0_lang.Clx6i5JT.js"></script><script type="module" src="/_astro/NextPractice.astro_astro_type_script_index_0_lang.DuSS64nw.js"></script>

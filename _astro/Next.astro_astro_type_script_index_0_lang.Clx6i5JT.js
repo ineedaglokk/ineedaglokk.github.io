@@ -1,0 +1,1 @@
+import{t as e}from"./choice.CG8Jx4Xn.js";e();
